@@ -59,3 +59,7 @@ export function applyTheme(mode: ThemeMode, customTheme?: ThemeSpec | null) {
   clearCustomThemeVariables()
   document.documentElement.dataset.theme = resolveTheme(mode)
 }
+
+export function applyGlass(enabled: boolean) {
+  document.documentElement.dataset.glass = enabled ? 'true' : 'false'
+}

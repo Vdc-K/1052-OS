@@ -661,3 +661,63 @@ export async function* chatCompletionStream(
     usage: usage ?? fallbackUsage(messages, content),
   }
 }
+
+/**
+ * Try the primary LLM config first, then fallback through providers in order.
+ * Skips disabled providers and providers missing required fields.
+ */
+export async function chatCompletionWithFallback(
+  primary: LLMConfig,
+  providers: LLMConfig[],
+  messages: LLMConversationMessage[],
+  tools: LLMToolDefinition[] = [],
+  requestOptions?: AbortSignal | LLMRequestOptions,
+): Promise<LLMAssistantMessage> {
+  const candidates = [primary, ...providers].filter((c) => c.baseUrl && c.modelId)
+  if (candidates.length === 0) {
+    throw httpError(400, 'LLM 未配置，请前往设置页添加至少一个可用模型 Profile')
+  }
+
+  let lastError: Error | null = null
+  for (const cfg of candidates) {
+    try {
+      return await chatCompletion(cfg, messages, tools, requestOptions)
+    } catch (e) {
+      lastError = e as Error
+      const status = (e as { status?: number }).status
+      // Only fallback on connection/server errors, not client errors
+      if (status && status >= 400 && status < 500) throw e
+      console.error(`[LLM fallback] ${cfg.baseUrl} failed: ${(e as Error).message}`)
+    }
+  }
+  throw lastError!
+}
+
+/**
+ * Stream version of fallback. Tries primary first, then providers.
+ */
+export async function* chatCompletionStreamWithFallback(
+  primary: LLMConfig,
+  providers: LLMConfig[],
+  messages: LLMConversationMessage[],
+  tools: LLMToolDefinition[] = [],
+  requestOptions?: AbortSignal | LLMRequestOptions,
+): AsyncGenerator<string, LLMAssistantMessage, void> {
+  const candidates = [primary, ...providers].filter((c) => c.baseUrl && c.modelId)
+  if (candidates.length === 0) {
+    throw httpError(400, 'LLM 未配置，请前往设置页添加至少一个可用模型 Profile')
+  }
+
+  let lastError: Error | null = null
+  for (const cfg of candidates) {
+    try {
+      return yield* chatCompletionStream(cfg, messages, tools, requestOptions)
+    } catch (e) {
+      lastError = e as Error
+      const status = (e as { status?: number }).status
+      if (status && status >= 400 && status < 500) throw e
+      console.error(`[LLM fallback] ${cfg.baseUrl} failed: ${(e as Error).message}`)
+    }
+  }
+  throw lastError!
+}

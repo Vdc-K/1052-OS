@@ -24,7 +24,7 @@ export type PublicSettings = {
     hasApiKey: boolean
     apiKeyMask: string
   }
-  appearance: { theme: 'dark' | 'light' | 'auto'; language: 'zh-CN' | 'en-US' }
+  appearance: { theme: 'dark' | 'light' | 'auto'; language: 'zh-CN' | 'en-US'; glass: boolean }
   agent: {
     streaming: boolean
     userPrompt: string

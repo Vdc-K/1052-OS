@@ -9,13 +9,15 @@ import {
 } from 'react'
 import { AppearanceApi, type AppearanceThemeProfile } from './api/appearance'
 import { SettingsApi } from './api/settings'
-import { applyTheme, type ThemeMode } from './theme'
+import { applyGlass, applyTheme, type ThemeMode } from './theme'
 
 type ThemeContextValue = {
   theme: ThemeMode
   setTheme: (theme: ThemeMode) => void
   activeThemeProfile: AppearanceThemeProfile | null
   refreshAppearanceTheme: () => Promise<void>
+  glass: boolean
+  setGlass: (glass: boolean) => void
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
@@ -27,6 +29,7 @@ function applicableThemeProfile(profile: AppearanceThemeProfile | null) {
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<ThemeMode>('dark')
   const [activeThemeProfile, setActiveThemeProfile] = useState<AppearanceThemeProfile | null>(null)
+  const [glass, setGlass] = useState(false)
 
   const refreshAppearanceTheme = useCallback(async () => {
     const themes = await AppearanceApi.listThemes()
@@ -37,6 +40,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     Promise.all([SettingsApi.get(), AppearanceApi.listThemes()])
       .then(([settings, themes]) => {
         setTheme(settings.appearance.theme)
+        setGlass(settings.appearance.glass === true)
         setActiveThemeProfile(applicableThemeProfile(themes.activeProfile))
       })
       .catch(() => setTheme('dark'))
@@ -52,9 +56,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => media.removeEventListener('change', sync)
   }, [theme, activeThemeProfile])
 
+  useEffect(() => {
+    applyGlass(glass)
+  }, [glass])
+
   const value = useMemo(
-    () => ({ theme, setTheme, activeThemeProfile, refreshAppearanceTheme }),
-    [theme, activeThemeProfile, refreshAppearanceTheme],
+    () => ({ theme, setTheme, activeThemeProfile, refreshAppearanceTheme, glass, setGlass }),
+    [theme, activeThemeProfile, refreshAppearanceTheme, glass],
   )
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>

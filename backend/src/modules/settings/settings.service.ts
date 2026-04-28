@@ -53,6 +53,7 @@ const DEFAULT_SETTINGS: Settings = {
   appearance: {
     theme: 'dark',
     language: 'zh-CN',
+    glass: false,
   },
   agent: {
     streaming: true,
@@ -471,6 +472,10 @@ function normalizeAppearanceSettings(
       appearance?.language === 'zh-CN' || appearance?.language === 'en-US'
         ? appearance.language
         : DEFAULT_SETTINGS.appearance.language,
+    glass:
+      typeof appearance?.glass === 'boolean'
+        ? appearance.glass
+        : DEFAULT_SETTINGS.appearance.glass,
   }
 }
 

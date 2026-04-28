@@ -23,9 +23,10 @@ import {
   type AgentToolRuntimeContext,
 } from './agent.tool.service.js'
 import {
-  chatCompletionStream,
+  chatCompletionStreamWithFallback,
   estimateTokenCount,
   type LLMAssistantMessage,
+  type LLMConfig,
   type LLMConversationMessage,
 } from './llm.client.js'
 import type { ChatMessage, StoredChatMessage, TokenUsage } from './agent.types.js'
@@ -276,6 +277,39 @@ async function composeLegacyMessages(
   return messages
 }
 
+function buildLlmFallbackChain(
+  settings: Awaited<ReturnType<typeof getSettings>>,
+  primary: LLMConfig,
+): LLMConfig[] {
+  const chain: LLMConfig[] = []
+  const seen = new Set<string>()
+
+  const push = (cfg: LLMConfig) => {
+    const baseUrl = cfg.baseUrl.trim()
+    const modelId = cfg.modelId.trim()
+    if (!baseUrl || !modelId) return
+
+    const key = [cfg.kind ?? '', cfg.provider ?? '', baseUrl, modelId].join('|')
+    if (seen.has(key)) return
+    seen.add(key)
+    chain.push({
+      baseUrl,
+      modelId,
+      apiKey: cfg.apiKey.trim(),
+      kind: cfg.kind,
+      provider: cfg.provider,
+    })
+  }
+
+  push(primary)
+  for (const profile of settings.llm.profiles) {
+    if (!profile.enabled) continue
+    push(profile)
+  }
+
+  return chain
+}
+
 function parseToolResult(content: string): { ok?: boolean; error?: string } | null {
   try {
     const parsed = JSON.parse(content) as { ok?: boolean; error?: string }
@@ -414,9 +448,10 @@ async function* runLegacyStream(
   const tools = getAgentToolDefinitions()
   let usage: TokenUsage = {}
   const usedToolNames = new Set<string>()
+  const llmChain = buildLlmFallbackChain(settings, llm)
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-    const stream = chatCompletionStream(llm, messages, tools, {
+    const stream = chatCompletionStreamWithFallback(llmChain[0] ?? llm, llmChain.slice(1), messages, tools, {
       abortSignal: options.abortSignal,
       providerCachingEnabled: settings.agent.providerCachingEnabled,
     })
@@ -479,6 +514,7 @@ async function* runProgressiveStream(
   let mountedPacks = checkpoint.mountedPacks
   let usage: TokenUsage = {}
   let upgradeCount = 0
+  const llmChain = buildLlmFallbackChain(settings, llm)
 
   appendAgentRuntimeLog({
     stage: 'progressive-start',
@@ -533,10 +569,16 @@ async function* runProgressiveStream(
         ? [getContextUpgradeToolDefinition(), ...mountedToolDefinitions]
         : [getContextUpgradeToolDefinition()]
 
-    const stream = chatCompletionStream(llm, built.messages, tools, {
-      abortSignal: options.abortSignal,
-      providerCachingEnabled: settings.agent.providerCachingEnabled,
-    })
+    const stream = chatCompletionStreamWithFallback(
+      llmChain[0] ?? llm,
+      llmChain.slice(1),
+      built.messages,
+      tools,
+      {
+        abortSignal: options.abortSignal,
+        providerCachingEnabled: settings.agent.providerCachingEnabled,
+      },
+    )
     let step = await stream.next()
 
     while (!step.done) {

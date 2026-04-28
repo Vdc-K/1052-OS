@@ -196,7 +196,7 @@ function SettingsFoldout({
 }
 
 export default function Settings() {
-  const { theme, setTheme, activeThemeProfile, refreshAppearanceTheme } = useTheme()
+  const { theme, setTheme, activeThemeProfile, refreshAppearanceTheme, glass, setGlass } = useTheme()
   const [uiLanguage, setUiLanguage] = useState<PublicSettings['appearance']['language']>('zh-CN')
   const t = (zh: string, en: string) => (uiLanguage === 'en-US' ? en : zh)
   const foldoutLabels = { collapseLabel: t('收起', 'Collapse'), expandLabel: t('展开', 'Expand') }
@@ -300,9 +300,10 @@ export default function Settings() {
         setMorningBriefTime(settings.agent.morningBrief.time)
         setTheme(settings.appearance.theme)
         setUiLanguage(settings.appearance.language)
+        setGlass(settings.appearance.glass === true)
       })
       .catch((err) => setError(err.message ?? '设置加载失败'))
-  }, [setTheme])
+  }, [setGlass, setTheme])
 
   useEffect(() => {
     let cancelled = false
@@ -448,7 +449,7 @@ export default function Settings() {
       uapis: {
         ...(uapisApiKey.trim() ? { apiKey: uapisApiKey.trim() } : {}),
       },
-      appearance: { theme, language: uiLanguage },
+      appearance: { theme, language: uiLanguage, glass },
       agent: {
         streaming,
         userPrompt,
@@ -1577,6 +1578,34 @@ export default function Settings() {
                           : t('自动', 'Auto')}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              <div className="settings-row">
+                <div className="settings-row-label">
+                  <div className="settings-row-title">{t('毛玻璃材质', 'Glass Material')}</div>
+                  <div className="settings-row-desc">
+                    {t(
+                      '为界面叠加磨砂玻璃效果，可与当前主题一起使用。',
+                      'Adds a frosted glass layer on top of the current theme.',
+                    )}
+                  </div>
+                </div>
+                <div className="segmented" role="tablist" aria-label={t('毛玻璃材质', 'Glass Material')}>
+                  <button
+                    className={'seg' + (glass ? ' active' : '')}
+                    type="button"
+                    onClick={() => setGlass(true)}
+                  >
+                    {t('开启', 'On')}
+                  </button>
+                  <button
+                    className={'seg' + (!glass ? ' active' : '')}
+                    type="button"
+                    onClick={() => setGlass(false)}
+                  >
+                    {t('关闭', 'Off')}
+                  </button>
                 </div>
               </div>
 
